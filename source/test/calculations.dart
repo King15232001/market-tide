@@ -21,5 +21,11 @@ void main() {
   check(optionNet(false, 120, 100, 5, 10) == -50);
   check(numText(12345.67) == '12,345.67');
   check(testBars([]).first == 0);
-  print('10 calculation checks passed');
+  check(optionNet(false, 0, 100, 5, 25) == 2375);
+  check(optionNet(true, 100, 100, 5, 25) == -125);
+  check(optionNet(false, 95, 100, 5, 25) == 0);
+  bars.last[0] = '2025-01-23';
+  check(testBars(bars).first == 0);
+  check(numText(.00001234) == '0.00001234');
+  print('15 calculation checks passed');
 }

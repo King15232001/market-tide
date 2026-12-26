@@ -6,11 +6,12 @@ A market research dashboard by Yogesh Gupta. Track spot prices, check next-sessi
 
 ## Start here
 
-1. Pick a market or search by ticker. Binance spot candles refresh about once a minute in an active tab where the service is available. **Sample** labels mean simulated prices. **Historical** labels mean dated report values.
-2. Use Global charts or Exchange charts to look up additional stocks, indices, currencies and commodities through TradingView. Third-party quotes can be delayed or unavailable by exchange or region. They do not feed the internal test.
-3. Use Risk lab to change a hypothetical cash entry, stop and risk budget, or calculate a long call or put payoff at expiry. Set an in-app threshold on a fresh crypto quote. Browser checks pause when the tab is inactive. These are paper scenarios, not trade recommendations.
-4. Check Backtests for the selected series. Import a personal research.json to populate the market-wide table. Full reports are large, so a desktop browser is best.
-5. Explore News for external headlines, scheduled events and central bank releases. Headlines are context only.
+1. In Markets, search for a ticker or a company. Select a market tab or use the dropdown to see counts. India includes NSE and BSE listings. Stars save this device’s favourites. A directory match is a chart link, with no promise of price availability. The stock directory is a snapshot and may include stale names or omit recent listings.
+2. Select a listing to open its provider. Where the same symbol and ISIN are present in the two Indian directories, the viewer uses a labelled BSE chart and a separate NSE link. NSE-only charts open externally. Options entries are links to the exchange chain tools. Select the underlying and expiry there. The private report contains individual historical contracts. Provider restrictions, holidays and delays apply. A chart in the viewer does not change the price series used for the risk and backtest screens.
+3. Select a crypto pair to load daily Binance candles. These update about once a minute in an active tab when available. Import a private report to work with historical data for the other markets.
+4. Use Risk lab to change a hypothetical cash entry, stop and risk budget, or calculate a long call or put payoff at expiry. Set an in-app threshold on a fresh crypto quote. Browser checks pause when the tab is inactive. These are paper scenarios, not trade recommendations.
+5. Check Backtests for the selected series. Import a personal research.json to populate the market-wide table. Full reports are large, so a desktop browser is best.
+6. Explore News for external headlines, scheduled events and central bank releases. Headlines are context only.
 
 ## Private analysis
 
@@ -43,3 +44,7 @@ Crypto uses active USDT pairs. Other markets use selected daily series, includin
 [NSE reports](https://www.nseindia.com/all-reports) · [Binance public API](https://developers.binance.com/en/docs/products/spot/rest-api) · [Yahoo Finance](https://finance.yahoo.com/) · [US constituents](https://github.com/datasets/s-and-p-500-companies) · [TradingView](https://www.tradingview.com/) · [RBI](https://rbi.org.in/Scripts/rss.aspx) · [Federal Reserve](https://www.federalreserve.gov/feeds/feeds.htm) · [ECB](https://www.ecb.europa.eu/) · [CoinDesk](https://www.coindesk.com/)
 
 DM Sans is distributed with its OFL licence. Flutter and dependency notices ship in the app assets.
+
+## Symbol directory
+
+Company names and tickers for shares and ETFs are adapted from [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase/tree/b7b8cdb6ed7d5d3391babd85e349eaaab924eef0), © 2023 Jeroen Bouma. The [MIT licence](FinanceDatabase-LICENSE.txt) is included. This is a static directory of selected markets. It excludes entries flagged as delisted in the input files. Matching Indian shares with identical symbols and ISINs are grouped into one row. Foreign listings, fund classes and depositary receipts can represent related exposures. Directory counts measure listings. They do not indicate unique companies, available live quotes or the scope of a backtest.

@@ -105,10 +105,15 @@ def build(quick=False,offline=False):
             if offline and not file.exists():continue
             r=chart(sym);meta=r['meta'];q=r['indicators']['quote'][0]
             series=[]
+            # Providers may include both a daily bar and a final quote on the same date.
+            duplicates=0
             for i,ts in enumerate(r['timestamp']):
                 day=datetime.fromtimestamp(ts+meta.get('gmtoffset',0),UTC).date()
                 if day>=TODAY:continue
-                b=inputs(day,*[q[v][i] for v in ('open','high','low','close')],100,idx=i)
+                repeat=bool(series and series[-1][1]==day)
+                if repeat:duplicates+=1
+                b=inputs(day,*[q[v][i] for v in ('open','high','low','close')],100,idx=i-duplicates)
+                if repeat and b:series.pop()
                 if b:series.append(b)
             record(group,sym,meta.get('shortName') or meta.get('longName') or sym,meta.get('currency') or '',series,'Yahoo Finance daily')
         except Exception as e:problems.append([group,sym,str(e)[:80]])

@@ -15,6 +15,8 @@ external void mtSave(String data);
 @JS()
 external void mtRefresh();
 @JS()
+external void mtListing(String raw);
+@JS()
 external void mtCoin(String s);
 @JS()
 external void mtImport();
@@ -185,7 +187,40 @@ class _Desk extends State<Desk> {
   final demoData = demo();
   List<Asset> local = [];
   Map<String, Asset> prices = {};
-  List<String> coinList = [];
+  List<Asset> listing = [], coinList = [];
+  String pending = '',
+      directoryMessage = 'Loading share directory…',
+      coinMessage = '';
+  List<Asset> visible = [];
+  String? lastQuery;
+  int revision = 0;
+  bool get usable => priv || active['demo'] != true;
+  Asset listingRow(List r) {
+    final aliases =
+        const {
+          'ETERNAL': 'ZOMATO',
+          'TMPV': 'TATAMOTORS',
+          'TMCV': 'TATAMOTORS',
+          'SBIN': 'SBI',
+          'RELIANCE': 'RIL',
+          'HDFCBANK': 'HDFC BANK',
+          'M&M': 'MAHINDRA',
+          'BANKNIFTY': 'BANK NIFTY',
+        }[r[1]] ??
+        '';
+    final terms = '${r.join(" ")} $aliases'.toUpperCase();
+    return {
+      's': r[1],
+      'n': r[2],
+      'g': r[0],
+      'x': r[3],
+      'tv': r[4],
+      'y': r[5],
+      'terms': terms,
+      'compact': terms.replaceAll(RegExp('[^A-Z0-9]'), ''),
+    };
+  }
+
   Map totals = {};
   List stories = [];
   Set<String> stars = {};
@@ -200,10 +235,13 @@ class _Desk extends State<Desk> {
   List<Asset> get pool => priv
       ? local
       : [
+          ...listing,
           ...prices.values,
-          ...demoData.where((e) => !prices.containsKey(e['s'])),
+          ...coinList.where((e) => !prices.containsKey(e['s'])),
         ];
-  String id(Asset a) => '${a['demo'] == true ? 'sample' : a['g']}|${a['s']}';
+  String id(Asset a) => a['tv'] != null
+      ? 'directory|${a['g']}|${a['tv']}'
+      : '${a['g']}|${a['s']}';
   void save() =>
       mtSave(jsonEncode({'stars': stars.toList(), 'alarms': alarms}));
   @override
@@ -238,9 +276,11 @@ class _Desk extends State<Desk> {
         switch (m['kind']) {
           case 'asset':
             final a = data as Asset;
+            if (!prices.containsKey(a['s'])) revision++;
             prices[a['s']] = a;
             now = DateTime.now().millisecondsSinceEpoch;
-            if (!priv && (active['s'] == a['s'] || filter == a['s'])) {
+            if (!priv && (active['s'] == a['s'] || pending == a['s'])) {
+              if (pending == a['s']) pending = '';
               active = a;
               error = '';
             }
@@ -262,8 +302,30 @@ class _Desk extends State<Desk> {
             stars = Set<String>.from(data['stars'] ?? []);
             alarms = data['alarms'] ?? {};
             break;
+          case 'directory':
+            listing = [for (final r in data) listingRow(r)];
+            directoryMessage = '';
+            revision++;
+            break;
+          case 'directoryError':
+            directoryMessage = data;
+            break;
+          case 'feedError':
+            if (!priv && (pending == data || active['s'] == data)) {
+              if (pending == data) pending = '';
+              error = '$data unavailable. Retry or use Global charts.';
+            }
+            break;
+          case 'coinError':
+            coinMessage = data;
+            break;
           case 'coins':
-            coinList = List<String>.from(data);
+            coinMessage = '';
+            coinList = [
+              for (final s in data)
+                <String, dynamic>{'s': s, 'n': 'Binance spot', 'g': 'Crypto'},
+            ];
+            revision++;
             break;
           case 'error':
             if (!priv || data.toString().contains('research.json'))
@@ -295,6 +357,8 @@ class _Desk extends State<Desk> {
 
   void mode(bool private) {
     priv = private;
+    pending = '';
+    revision++;
     reset();
     view = 0;
     error = '';
@@ -323,6 +387,7 @@ class _Desk extends State<Desk> {
   void choose(Asset a) {
     setState(() {
       active = a;
+      pending = '';
       view = 0;
       error = '';
     });
@@ -337,6 +402,7 @@ class _Desk extends State<Desk> {
 
   void favourite(Asset a) {
     setState(() {
+      revision++;
       if (!stars.add(id(a))) stars.remove(id(a));
       save();
     });
@@ -393,8 +459,16 @@ class _Desk extends State<Desk> {
     padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 30, vertical: 15),
     child: Row(
       children: [
-        logo(),
-        const Spacer(),
+        if (compact)
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(fit: BoxFit.scaleDown, child: logo()),
+            ),
+          )
+        else
+          logo(),
+        if (!compact) const Spacer(),
         if (!compact) ...[for (int i = 0; i < 5; i++) tab(i), const Spacer()],
         if (local.isNotEmpty)
           IconButton(
@@ -414,6 +488,7 @@ class _Desk extends State<Desk> {
   void importHelp() => showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: const Text('Private analysis'),
       content: SizedBox(
         width: 410,
@@ -584,34 +659,89 @@ class _Desk extends State<Desk> {
   }
 
   Widget instruments(List<Asset> rows) {
-    final groups = {'All', ...rows.map((e) => e['g'] as String)}.toList();
-    final results = rows
-        .where(
-          (e) =>
-              (view != 1 || stars.contains(id(e))) &&
-              (group == 'All' || group == e['g']) &&
-              (filter.isEmpty ||
-                  ('${e['s']} ${e['n']}').toUpperCase().contains(filter)),
-        )
-        .toList();
-    final extra = priv || view == 1 || !['Crypto', 'All'].contains(group)
-        ? <String>[]
-        : coinList
-              .where(
-                (e) =>
-                    !prices.containsKey(e) &&
-                    e.contains(filter) &&
-                    !demoData.any((d) => d['s'] == e),
-              )
-              .toList();
-    final total = results.length + extra.length;
+    final counts = <String, int>{};
+    for (final a in rows) {
+      if (view == 1 && !stars.contains(id(a))) continue;
+      counts.update(a['g'], (c) => c + 1, ifAbsent: () => 1);
+    }
+    final groups = ['All', ...counts.keys];
+    final key = '$filter|$group|$view|$revision';
+    if (lastQuery != key) {
+      final exact = <Asset>[], starts = <Asset>[], rest = <Asset>[];
+      final plain = filter.replaceAll(RegExp('[^A-Z0-9]'), '');
+      for (final a in rows) {
+        if (view == 1 && !stars.contains(id(a))) continue;
+        if (group != 'All' && group != a['g']) continue;
+        final symbol = a['s'] as String;
+        if (filter.isEmpty) {
+          rest.add(a);
+          continue;
+        }
+        if (symbol == filter) {
+          exact.add(a);
+          continue;
+        }
+        if (symbol.startsWith(filter)) {
+          starts.add(a);
+          continue;
+        }
+        final terms = a['terms'] ?? '$symbol ${a['n']}'.toUpperCase();
+        if (terms.contains(filter) ||
+            (plain.length > 1 &&
+                a['compact'] != null &&
+                a['compact'].contains(plain)))
+          rest.add(a);
+      }
+      visible = [...exact, ...starts, ...rest];
+      lastQuery = key;
+    }
+    final results = visible;
+    final total = results.length;
     return box(
       stack([
         spread(
           head(view == 1 ? 'Saved instruments' : 'Instruments'),
           badge(numText(total, 0), blue),
         ),
-        gap(13),
+        if (!priv && directoryMessage.isNotEmpty)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              hint(directoryMessage),
+              if (directoryMessage.contains('Retry'))
+                action('Retry', () => mtRefresh(), on: true),
+            ],
+          ),
+        if (!priv && coinMessage.isNotEmpty) hint(coinMessage),
+        gap(10),
+        if (view == 0) ...[
+          strip([
+            for (final g in [
+              'All',
+              'India',
+              'US',
+              'Global',
+              'Crypto',
+              'Options',
+              'Funds',
+              'Indices',
+              'FX',
+              'Commodities',
+              'Futures',
+            ])
+              if (groups.contains(g))
+                action(
+                  g,
+                  () => setState(() {
+                    group = g;
+                    filter = '';
+                    query.clear();
+                  }),
+                  on: g == group,
+                ),
+          ]),
+          gap(9),
+        ],
         TextField(
           controller: query,
           onChanged: (v) => setState(() => filter = v.trim().toUpperCase()),
@@ -621,7 +751,10 @@ class _Desk extends State<Desk> {
             suffixIcon: filter.isEmpty
                 ? null
                 : IconButton(
-                    onPressed: () => setState(reset),
+                    onPressed: () => setState(() {
+                      query.clear();
+                      filter = '';
+                    }),
                     icon: const Icon(Icons.clear, size: 17),
                   ),
           ),
@@ -636,7 +769,11 @@ class _Desk extends State<Desk> {
               for (final g in groups)
                 DropdownMenuItem(
                   value: g,
-                  child: tx(g == 'All' ? 'All markets' : g),
+                  child: tx(
+                    g == 'All'
+                        ? 'All markets'
+                        : '$g   ·   ${numText(counts[g]!, 0)}',
+                  ),
                 ),
             ],
             onChanged: (v) => setState(() => group = v!),
@@ -644,11 +781,11 @@ class _Desk extends State<Desk> {
         ),
         const Divider(color: line),
         SizedBox(
-          height: view == 1 ? 505 : 357,
+          height: view == 1 ? 505 : 329,
           child: total == 0
               ? Center(
                   child: hint(
-                    view == 1
+                    view == 1 && filter.isEmpty && group == 'All'
                         ? 'Star an instrument in Markets.'
                         : 'No match in this dataset.',
                   ),
@@ -658,23 +795,56 @@ class _Desk extends State<Desk> {
                   primary: false,
                   itemCount: total,
                   itemBuilder: (c, i) {
-                    if (i >= results.length) {
-                      final s = extra[i - results.length];
-                      return ListTile(
-                        title: Text(s),
-                        subtitle: const Text('Load Binance candles'),
-                        trailing: const Icon(Icons.download),
+                    final row = results[i];
+                    final a = !priv && row['g'] == 'Crypto'
+                        ? prices[row['s']] ?? row
+                        : row;
+                    if (a['tv'] != null || a['v'] == null) {
+                      final loading = pending == a['s'];
+                      return InkWell(
                         onTap: () {
-                          setState(() => filter = s);
-                          query.text = s;
-                          mtCoin(s);
-                          notify(
-                            'Loading $s. Select its price row when ready.',
-                          );
+                          if (a['tv'] != null) {
+                            mtListing(jsonEncode(a));
+                            return;
+                          }
+                          setState(() {
+                            pending = a['s'];
+                            error = '';
+                            view = 0;
+                          });
+                          mtCoin(a['s']);
+                          if (scroll.hasClients) scroll.jumpTo(0);
                         },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Row(
+                            children: [
+                              star(a),
+                              Expanded(
+                                child: stack([
+                                  tx(a['s'], 14, ink, FontWeight.w700, 1),
+                                  tx(a['n'], 12, muted, FontWeight.w500, 1),
+                                ]),
+                              ),
+                              gap(5),
+                              tx(
+                                loading ? 'Loading…' : a['x'] ?? 'Load',
+                                11,
+                                blue,
+                              ),
+                              gap(4),
+                              Icon(
+                                a['g'] == 'Options'
+                                    ? Icons.open_in_new
+                                    : Icons.show_chart,
+                                size: 17,
+                                color: mint,
+                              ),
+                            ],
+                          ),
+                        ),
                       );
                     }
-                    final a = results[i];
                     return InkWell(
                       onTap: () => choose(a),
                       child: Container(
@@ -831,11 +1001,26 @@ class _Desk extends State<Desk> {
 
   Widget fact(String k, String v) => stack([hint(k), gap(3), head(v, 18)]);
   Widget overview(List<Asset> rows, bool small) => stack([
-    rail(rows),
+    if (priv || prices.isNotEmpty) ...[
+      rail(priv ? rows : prices.values.toList()),
+      gap(18),
+    ],
+    if (MediaQuery.sizeOf(context).width < 970) ...[
+      instruments(rows),
+      gap(18),
+      if (usable) board(rows, small),
+    ] else if (usable)
+      two(board(rows, small), instruments(rows))
+    else
+      instruments(rows),
     gap(18),
-    two(board(rows, small), instruments(rows)),
-    gap(18),
-    statsCard(),
+    if (usable) statsCard(),
+    if (!priv) ...[
+      gap(10),
+      hint(
+        'Shares open in the chart viewer. BSE data can be end of day. NSE charts and option chains open on the provider site. Use a private report for historical stock and contract analysis.',
+      ),
+    ],
     gap(18),
     if (priv) ...[drivers(), gap(18)],
     box(
@@ -861,7 +1046,7 @@ class _Desk extends State<Desk> {
     ),
   ]);
   Widget tests() {
-    final entries = totals.entries.toList();
+    final entries = priv ? totals.entries.toList() : <MapEntry>[];
     return stack([
       statsCard(),
       gap(18),
@@ -979,7 +1164,7 @@ class _Desk extends State<Desk> {
     ),
     gap(),
     if (priv) ...[drivers(), gap(18)],
-    if (stories.isNotEmpty)
+    if (priv && stories.isNotEmpty)
       box(
         stack([
           head('From your report'),
@@ -1002,8 +1187,8 @@ class _Desk extends State<Desk> {
     final warning = priv
         ? 'Private snapshot · ${created.split("T").first} · ${data.length} instruments · No live stock or option quotes'
         : !prices.values.any(fresh)
-        ? 'No fresh spot quotes · Sample or stale data only'
-        : 'Public demo · Spot prices refresh every minute. Other examples are simulated.';
+        ? 'No fresh spot quotes · Search shares and open exchange charts below'
+        : 'Search by company or ticker · Exchange charts may be delayed · Crypto spot updates every minute';
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -1053,33 +1238,40 @@ class _Desk extends State<Desk> {
                       gap(5),
                       tx(warning, 13, priv ? blue : muted),
                       if (error.isNotEmpty) ...[gap(5), tx(error, 13, gold)],
+                      if (pending.isNotEmpty) hint('Loading $pending…'),
                       gap(18),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 230),
                         child: KeyedSubtree(
                           key: ValueKey(view),
-                          child: switch (view) {
-                            1 => instruments(data),
-                            2 => Risk(
-                              active,
-                              key: ValueKey(id(active)),
-                              enabled: fresh(active),
-                              alarm: alarms[id(active)],
-                              onAlert: (value) {
-                                setState(() {
-                                  if (value == null) {
-                                    alarms.remove(id(active));
-                                  } else {
-                                    alarms[id(active)] = value;
-                                  }
-                                  save();
-                                });
-                              },
-                            ),
-                            3 => tests(),
-                            4 => news(),
-                            _ => overview(data, small),
-                          },
+                          child: !usable && [2, 3].contains(view)
+                              ? box(
+                                  hint(
+                                    'Select a spot quote in Markets or import a private report to use this tool.',
+                                  ),
+                                )
+                              : switch (view) {
+                                  1 => instruments(data),
+                                  2 => Risk(
+                                    active,
+                                    key: ValueKey(id(active)),
+                                    enabled: fresh(active),
+                                    alarm: alarms[id(active)],
+                                    onAlert: (value) {
+                                      setState(() {
+                                        if (value == null) {
+                                          alarms.remove(id(active));
+                                        } else {
+                                          alarms[id(active)] = value;
+                                        }
+                                        save();
+                                      });
+                                    },
+                                  ),
+                                  3 => tests(),
+                                  4 => news(),
+                                  _ => overview(data, small),
+                                },
                         ),
                       ),
                       gap(26),
@@ -1153,13 +1345,13 @@ class _RiskState extends State<Risk> {
   Widget field(String text, double v, Function(double) write) => SizedBox(
     width: 165,
     child: TextFormField(
-      initialValue: numText(v).replaceAll(',', ''),
+      initialValue: v.toStringAsFixed(12).replaceFirst(RegExp(r'\.?0+$'), ''),
       decoration: InputDecoration(labelText: text),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       onChanged: (s) {
-        final x = double.tryParse(s);
+        final x = double.tryParse(s.trim());
         setState(
-          () => write(x != null && x.isFinite && x > 0 && x < 1e14 ? x : 0),
+          () => write(x != null && x.isFinite && x >= 0 && x < 1e14 ? x : -1),
         );
       },
     ),
@@ -1171,11 +1363,12 @@ class _RiskState extends State<Risk> {
     final budget = capital * risk / 100;
     final valid =
         capital > 0 && risk > 0 && risk <= 100 && entry > stop && stop > 0;
-    final qty = valid
-        ? min(budget / (entry - stop), capital / entry).floor()
+    final rawQty = valid ? min(budget / (entry - stop), capital / entry) : 0.0;
+    final qty = rawQty.isFinite && rawQty < 9007199254740991
+        ? rawQty.floor()
         : 0;
     final ok =
-        strike > 0 && premium > 0 && units >= 1 && units % 1 == 0 && spot > 0;
+        strike > 0 && premium > 0 && units >= 1 && units % 1 == 0 && spot >= 0;
     final pnl = optionNet(call, spot, strike, premium, units);
     return stack([
       tx(
@@ -1204,7 +1397,15 @@ class _RiskState extends State<Risk> {
               ],
             ),
             gap(18),
-            if (valid)
+            if (valid && qty == 0)
+              tx(
+                rawQty < 1
+                    ? 'Budget permits no whole units at this risk level.'
+                    : 'Quantity outside supported range.',
+                14,
+                gold,
+              )
+            else if (valid)
               Wrap(
                 spacing: 22,
                 runSpacing: 14,
@@ -1237,7 +1438,7 @@ class _RiskState extends State<Risk> {
             if (widget.enabled) ...[
               field('Threshold', level, (v) => level = v),
               gap(),
-              if (level > 0)
+              if (level > 0 && level != closes(a).last)
                 action(
                   'Alert ${level > closes(a).last ? 'above' : 'below'} ${numText(level)}',
                   () => widget.onAlert({
