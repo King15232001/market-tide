@@ -1,0 +1,9 @@
+cache/
+private/
+research.json
+*.csv
+*.zip
+.dart_tool/
+build/
+__pycache__/
+.env
