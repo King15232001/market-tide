@@ -15,7 +15,7 @@ async function mtDirectory(){
  if(directoryReady||directoryBusy)return
  directoryBusy=true
  try{
-  const r=await fetch('listings.json',{signal:AbortSignal.timeout(18000)})
+  const r=await fetch('listings.json?v=3',{signal:AbortSignal.timeout(18000)})
   if(!r.ok)throw Error()
   const rows=await r.json()
   if(!Array.isArray(rows)||!rows.length)throw Error()
@@ -37,7 +37,12 @@ function mtListing(raw){
  if(nse)links.push(['Open NSE chart','https://www.tradingview.com/chart/?symbol='+encodeURIComponent('NSE:'+s.replaceAll('-','_').replaceAll('&','_'))])
  if(y)links.push(['Yahoo Finance','https://finance.yahoo.com/quote/'+encodeURIComponent(y)+'/'])
  if(!tv.startsWith('NSE:'))links.push(['Open full chart',direct])
- mtWidget('advanced-chart',tv,{n,links})
+ if(['India','US'].includes(g)){
+  if(nse)links.push(['NSE quote','https://www.nseindia.com/get-quotes/equity?symbol='+encodeURIComponent(s)])
+  if(x.includes('BSE')&&!nse)links.push(['BSE','https://www.bseindia.com/markets/equity/EQReports/StockPrcHistori.html'])
+  links.push(['Statements','https://finance.yahoo.com/quote/'+encodeURIComponent(y)+'/financials/'])
+ }
+ mtWidget('advanced-chart',tv,{n,links,y,s,g})
 }
 const pending=new Set()
 async function latest(symbol){
@@ -107,6 +112,8 @@ function mtWidget(kind,symbol,info){
  if(!['advanced-chart','timeline','events','market-overview'].includes(kind))return
  const modal=document.querySelector('#widget')
  modal.querySelector('b').textContent=chart?'Search stocks, indices, currencies and crypto':kind==='events'?'Economic calendar':'Financial headlines'
+ modal.querySelectorAll('#sections,#detail').forEach(node=>node.remove())
+ modal.querySelector('#embed').hidden=false
  const footer=modal.querySelector('footer')
  footer.replaceChildren()
  function link(name,url){
@@ -119,6 +126,7 @@ function mtWidget(kind,symbol,info){
  const note=document.createElement('span')
  note.textContent=symbol.startsWith('BSE:')?'BSE chart · End-of-day prices.':'Quotes may be delayed or unavailable.'
  footer.append(note)
+ if(info&&['US','India'].includes(info.g))stockPanel(modal,info,symbol)
  if(symbol.startsWith('NSE:')){
   const msg=document.createElement('p')
   msg.textContent='NSE charts open on the provider’s website. Use the links below to view this instrument.'
@@ -130,9 +138,78 @@ function mtWidget(kind,symbol,info){
  const script=document.createElement('script')
  script.type='text/javascript';script.async=true
  script.src='https://s3.tradingview.com/external-embedding/embed-widget-'+kind+'.js'
- script.textContent=JSON.stringify({width:'100%',height:'100%',colorTheme:'dark',locale:'en',...(chart?{symbol,interval:'D',timezone:'Asia/Kolkata',style:'1',allow_symbol_change:true,hide_side_toolbar:false,autosize:true}:kind==='timeline'?{feedMode:'all_symbols',displayMode:'regular',isTransparent:false}:{importanceFilter:'0,1',countryFilter:'in,us,eu,gb,jp,cn'})})
+ script.textContent=JSON.stringify({width:'100%',height:'100%',colorTheme:'dark',locale:'en',...(chart?{symbol,interval:'D',timezone:'Asia/Kolkata',style:'1',allow_symbol_change:!info,hide_side_toolbar:false,autosize:true}:kind==='timeline'?{feedMode:'all_symbols',displayMode:'regular',isTransparent:false}:{importanceFilter:'0,1',countryFilter:'in,us,eu,gb,jp,cn'})})
  script.onerror=()=>box.firstChild.textContent='Provider unavailable. Use the link below.'
  document.getElementById('embed').replaceChildren(box);modal.showModal();box.append(script)
  const check=setTimeout(()=>{if(!box.querySelector('iframe')&&box.firstChild)box.firstChild.textContent='Chart unavailable. Open the provider link below.'},15000)
  modal.onclose=()=>{clearTimeout(check);box.remove()}
 }
+let factsRequest
+async function stockPanel(modal,info,symbol){
+ const tabs=document.createElement('nav'), pane=document.createElement('section')
+ tabs.id='sections';pane.id='detail'
+ const chart=modal.querySelector('#embed')
+ chart.before(tabs,pane);modal.addEventListener('close',()=>{tabs.remove();pane.remove();chart.hidden=false},{once:true})
+ const onlyNse=symbol.startsWith('NSE:')
+ let mode=''
+ const controls=[]
+ const facts=()=>factsRequest??=fetch('facts.json',{signal:AbortSignal.timeout(18000)}).then(r=>{
+  if(!r.ok)throw Error()
+  return r.json()
+ }).catch(()=>{factsRequest=null;return {}})
+ const quote=info.y
+ const button=(name,kind)=>{
+  const b=document.createElement('button')
+  b.textContent=name
+  controls.push(b);tabs.append(b)
+  b.onclick=async()=>{
+   mode=kind
+   controls.forEach(a=>a.setAttribute('aria-pressed',String(a===b)))
+   chart.hidden=kind!=='chart'
+   pane.hidden=kind==='chart'
+   pane.replaceChildren()
+   if(kind==='chart')return
+   const status=document.createElement('p')
+   status.textContent='Loading '+name.toLowerCase()+'…'
+   pane.append(status)
+   if(kind==='facts'){
+    const data=(await facts())[quote]
+    if(!pane.isConnected||mode!==kind)return
+    status.textContent=data?'Reference details · December 2026 snapshot':'Details unavailable. Use the exchange or provider links below.'
+    const grid=document.createElement('dl')
+    const fields={Symbol:info.s,...data}
+    for(const [k,v] of Object.entries(fields)){
+     const field=document.createElement('div')
+     const label=document.createElement('dt'), value=document.createElement('dd')
+     label.textContent=k;value.textContent=v;field.append(label,value);grid.append(field)
+    }
+    pane.append(grid)
+    const note=document.createElement('p')
+    note.textContent='Use the provider links below for current prices and financial statements. Availability varies by exchange.'
+    pane.append(note)
+    return
+   }
+   const box=document.createElement('div')
+   box.className='tradingview-widget-container'
+   const inner=document.createElement('div')
+   inner.className='tradingview-widget-container__widget'
+   box.append(inner)
+   const script=document.createElement('script')
+   script.src='https://s3.tradingview.com/external-embedding/embed-widget-'+kind+'.js'
+   script.async=true
+   script.textContent=JSON.stringify({symbol,width:'100%',height:'100%',colorTheme:'dark',locale:'en',isTransparent:true,displayMode:'regular',interval:'1D',showIntervalTabs:true})
+   script.onerror=()=>status.textContent='Provider unavailable. Use the links below.'
+   script.onload=()=>status.textContent='TradingView · Coverage varies by symbol. Use the links below if no data appears.'
+   pane.append(box);box.append(script)
+  }
+ }
+ if(!onlyNse)button('Chart','chart')
+ button('Details','facts')
+ if(!onlyNse){
+  button('Financials','financials')
+  button('Technicals','technical-analysis')
+  button('Company','symbol-profile')
+ }
+ controls[0].click()
+}
+

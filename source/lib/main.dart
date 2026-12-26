@@ -668,6 +668,10 @@ class _Desk extends State<Desk> {
     final key = '$filter|$group|$view|$revision';
     if (lastQuery != key) {
       final exact = <Asset>[], starts = <Asset>[], rest = <Asset>[];
+      final words = filter
+          .split(RegExp(r'[\s:]+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
       final plain = filter.replaceAll(RegExp('[^A-Z0-9]'), '');
       for (final a in rows) {
         if (view == 1 && !stars.contains(id(a))) continue;
@@ -687,6 +691,7 @@ class _Desk extends State<Desk> {
         }
         final terms = a['terms'] ?? '$symbol ${a['n']}'.toUpperCase();
         if (terms.contains(filter) ||
+            (words.length > 1 && words.every((w) => terms.contains(w))) ||
             (plain.length > 1 &&
                 a['compact'] != null &&
                 a['compact'].contains(plain)))
@@ -742,11 +747,31 @@ class _Desk extends State<Desk> {
           ]),
           gap(9),
         ],
+        if (priv)
+          Wrap(
+            children: [
+              action(
+                'Search full directory',
+                () {
+                  final text = query.text;
+                  setState(() {
+                    mode(false);
+                    query.text = text;
+                    filter = text.trim().toUpperCase();
+                  });
+                },
+                on: true,
+                ic: Icons.public,
+              ),
+            ],
+          ),
         TextField(
           controller: query,
           onChanged: (v) => setState(() => filter = v.trim().toUpperCase()),
           decoration: InputDecoration(
-            hintText: 'Search symbol or company',
+            hintText: priv
+                ? 'Search report'
+                : 'Ticker, company, BSE code or ISIN',
             prefixIcon: const Icon(Icons.search, size: 20),
             suffixIcon: filter.isEmpty
                 ? null
@@ -784,10 +809,35 @@ class _Desk extends State<Desk> {
           height: view == 1 ? 505 : 329,
           child: total == 0
               ? Center(
-                  child: hint(
-                    view == 1 && filter.isEmpty && group == 'All'
-                        ? 'Star an instrument in Markets.'
-                        : 'No match in this dataset.',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      hint(
+                        view == 1 && filter.isEmpty
+                            ? 'Star an instrument in Markets.'
+                            : priv
+                            ? 'No match in the imported report.'
+                            : 'No match in this selection.',
+                      ),
+                      if (filter.isNotEmpty && (group != 'All' || view == 1))
+                        action(
+                          'Search all markets',
+                          () => setState(() {
+                            group = 'All';
+                            view = 0;
+                          }),
+                          on: true,
+                        ),
+                      if (filter.isNotEmpty && !priv)
+                        action(
+                          'Look up on Yahoo Finance',
+                          () => mtOpen(
+                            'https://finance.yahoo.com/lookup?s=${Uri.encodeComponent(filter)}',
+                          ),
+                          ic: Icons.open_in_new,
+                          on: true,
+                        ),
+                    ],
                   ),
                 )
               : ListView.builder(

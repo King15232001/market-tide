@@ -45,6 +45,11 @@ Crypto uses active USDT pairs. Other markets use selected daily series, includin
 
 DM Sans is distributed with its OFL licence. Flutter and dependency notices ship in the app assets.
 
+
 ## Symbol directory
 
-Company names and tickers for shares and ETFs are adapted from [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase/tree/b7b8cdb6ed7d5d3391babd85e349eaaab924eef0), © 2023 Jeroen Bouma. The [MIT licence](FinanceDatabase-LICENSE.txt) is included. This is a static directory of selected markets. It excludes entries flagged as delisted in the input files. Matching Indian shares with identical symbols and ISINs are grouped into one row. Foreign listings, fund classes and depositary receipts can represent related exposures. Directory counts measure listings. They do not indicate unique companies, available live quotes or the scope of a backtest.
+The December 2026 reference snapshot covers the [NSE equities](https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv) and [NSE SME](https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv) lists, selected BSE equity groups matched by ISIN using [Upstox instrument identifiers](https://upstox.com/developer/api-documentation/instruments/) and the [Nasdaq Trader directories](https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs) of Nasdaq and other US listings, excluding test issues. ETFs appear in Funds. The US list includes share classes, units, depositary receipts, preferred securities and warrants. Listings can change after the snapshot. OTC listings and all BSE groups are outside the verified scope.
+
+Open a listing to see exchange and company identifiers in Details. Company profiles, financials and charts use TradingView where supported. For NSE-only entries select the external exchange link. Quote availability, refresh time and coverage differ from the directory. A missing data field means unavailable. It does not imply zero.
+
+Additional names, sectors and identifiers come from [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase/tree/b7b8cdb6ed7d5d3391babd85e349eaaab924eef0), © 2023 Jeroen Bouma. The [MIT licence](FinanceDatabase-LICENSE.txt) is included.
