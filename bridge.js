@@ -213,3 +213,7 @@ async function stockPanel(modal,info,symbol){
  controls[0].click()
 }
 
+
+function mtLive(){
+ window.open(new URL('live.html',document.baseURI).href,'_blank','noopener,noreferrer')
+}

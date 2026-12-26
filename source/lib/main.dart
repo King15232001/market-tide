@@ -15,6 +15,8 @@ external void mtSave(String data);
 @JS()
 external void mtRefresh();
 @JS()
+external void mtLive(String s);
+@JS()
 external void mtListing(String raw);
 @JS()
 external void mtCoin(String s);
@@ -476,6 +478,15 @@ class _Desk extends State<Desk> {
             onPressed: () => setState(() => mode(!priv)),
             icon: Icon(priv ? Icons.public : Icons.lock_outline, color: mint),
           ),
+        if (compact)
+          IconButton(
+            tooltip: 'Live desk',
+            icon: const Icon(Icons.sensors, color: mint),
+            onPressed: () => mtLive(''),
+          )
+        else
+          action('Live desk', () => mtLive(''), on: true, ic: Icons.sensors),
+        gap(6),
         action(
           compact ? 'Import' : 'Import report',
           importHelp,

@@ -53,3 +53,13 @@ The December 2026 reference snapshot covers the [NSE equities](https://nsearchiv
 Open a listing to see exchange and company identifiers in Details. Company profiles, financials and charts use TradingView where supported. For NSE-only entries select the external exchange link. Quote availability, refresh time and coverage differ from the directory. A missing data field means unavailable. It does not imply zero.
 
 Additional names, sectors and identifiers come from [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase/tree/b7b8cdb6ed7d5d3391babd85e349eaaab924eef0), © 2023 Jeroen Bouma. The [MIT licence](FinanceDatabase-LICENSE.txt) is included.
+
+## Live desk
+
+Select Live desk in the Flutter header or [open it directly](https://king15232001.github.io/market-tide/live.html). It uses Binance spot trade streams for BTC, ETH and SOL against USDT. Deribit supplies BTC and ETH options. Select expiry to subscribe to up to five nearby strikes on each side. The displayed underlying and premiums use different units. The overall stream status does not indicate that every option has traded recently.
+
+Public rules run while this tab is open. Prices are observed after the rule is created. Reaching or exceeding an upper threshold or reaching or falling below a lower threshold triggers once. A threshold already beyond the current price may trigger immediately. Browser notifications require permission. Rules and events on this page clear on reload.
+
+The private service runs separately at http://127.0.0.1:8787/ by default. Only its owner can configure broker data and server notifications. The public site contains no private feed credentials. Keep the service on loopback or host behind HTTPS with persistent storage. Upstox subscriptions require an active authorised account. US quotes via Alpaca are from IEX. The private desk does not trade or send orders. Quotes, alerts and availability vary by venue.
+
+[Binance streams](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams) · [Deribit API](https://docs.deribit.com/) · [Upstox](https://upstox.com/developer/api-documentation/v3/get-market-data-feed/) · [Alpaca](https://docs.alpaca.markets/docs/real-time-stock-pricing-data)
