@@ -7,6 +7,7 @@ link('Market overview',local?'https://king15232001.github.io/market-tide/':'./')
 $('help').textContent=local?'Server monitor · Watchlist defined by the private service. Broker prices require active access.':'Binance trades · Private desk requires the local server on port 8787. Indian and US broker data stay private.'
 $('how').textContent=local?'One alert per rule, even when this tab closes if the server and feed stay online.':'One alert per rule while this page is running. Use the private server for background alerts.'
 let socket,data={prices:{},events:[],rules:[]},last='',connected=false
+const tiles=new Map()
 function draw(){
  const keys=Object.keys(data.prices).sort()
  if(keys.join()!==Array.from($('symbol').options,o=>o.value).join()){
@@ -15,15 +16,40 @@ function draw(){
   if(keys.includes(prev))$('symbol').value=prev
  }
  $('add').disabled=!connected||!keys.length
- $('prices').replaceChildren(...keys.map(s=>{
-  const v=data.prices[s],card=el('div',s)
-  card.className='card'
-  const age=Math.floor((Date.now()-v.t)/1000),fresh=connected&&age>=-5&&age<30&&(!local||data.status[v.source]==='Streaming')
-  const lbl=el('small',(fresh?'Recent':'Stale / closed')+' · '+new Date(v.t).toLocaleTimeString())
-  lbl.className=fresh?'fresh':'warn'
-  card.append(el('strong',v.p.toLocaleString('en-US',{maximumFractionDigits:10})),lbl)
-  return card
- }))
+ document.body.classList.toggle('online',connected&&keys.some(s=>Date.now()-data.prices[s].t<30000))
+ const area=$('prices')
+ for(const [s,c] of tiles)if(!keys.includes(s)){c.node.remove();tiles.delete(s)}
+ for(const [index,s] of keys.entries()){
+  const v=data.prices[s]
+  if(!tiles.has(s)){
+   const node=el('div',''),name=el('b',s),price=el('strong',''),label=el('small',''),change=el('span','')
+   node.className='card';change.className='change'
+   node.style.setProperty('--accent',['#60e8ca','#95b9ff','#d3a4ff'][index%3])
+   node.innerHTML='<svg aria-hidden="true" viewBox="0 0 320 40" preserveAspectRatio="none"><path fill="var(--accent)" opacity=".12"/><path stroke="var(--accent)" stroke-width="1.8" fill="none"/></svg>'
+   node.append(change,name,price,label);area.append(node)
+   tiles.set(s,{node,price,label,change,points:[]})
+  }
+  const c=tiles.get(s),age=(Date.now()-v.t)/1000
+  const fresh=connected&&age>=-5&&age<30&&(!local||data.status[v.source]==='Streaming')
+  c.label.className=fresh?'fresh':'warn'
+  c.label.textContent=(fresh?'Recent':'Stale / closed')+' · '+new Date(v.t).toLocaleTimeString()
+  if(c.t===v.t&&c.value===v.p)continue
+  c.t=v.t;c.value=v.p
+  c.price.textContent=v.p.toLocaleString('en-US',{maximumFractionDigits:10})
+  c.points.push(v.p);if(c.points.length>90)c.points.shift()
+  const values=c.points,lo=Math.min(...values),hi=Math.max(...values)
+  if(values.length<2)continue
+  const pct=100*(v.p/values[0]-1)
+  c.change.textContent=(pct>=0?'+':'')+pct.toFixed(3)+'%'
+  c.change.title='Change across the visible samples'
+  c.change.className='change '+(pct<0?'down':'up')
+  const line=values.map((p,i)=>(i?'L':'M')+(320*i/(values.length-1)).toFixed(1)+' '+(hi===lo?19:35-30*(p-lo)/(hi-lo)).toFixed(1)).join(' ')
+  const [fill,path]=c.node.querySelectorAll('path')
+  fill.setAttribute('d',line+' L320 40 L0 40 Z');path.setAttribute('d',line)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&c.prev!==v.p)
+   c.price.animate([{color:v.p<c.prev?'#ff93a3':'#61edd0'},{color:'#edf5ff'}],{duration:420})
+  c.prev=v.p
+ }
  const cur=JSON.stringify([data.rules,data.events])
  if(cur!==last){
   last=cur
@@ -104,6 +130,7 @@ function render(rows){
   $('chain').replaceChildren(...rows.map(row=>{
    const tr=el('tr','')
    for(const v of row)tr.append(el('td',v==null?'—':Number.isFinite(v)?Number(v.toPrecision(7)):v))
+   if(row[1]==='Put')tr.children[1].className='put'
    return tr
   }))
 }
