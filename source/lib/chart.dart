@@ -4,9 +4,9 @@ import 'dart:math';
 
 import 'stats.dart';
 
-const bg = Color(0xff090e17),
+const bg = Color(0xff070e1d),
     panel = Color(0xff111a29),
-    line = Color(0xff223047),
+    line = Color(0xff263951),
     muted = Color(0xff9cacc3),
     ink = Color(0xfff1f5fe),
     mint = Color(0xff54e4bc),
@@ -229,7 +229,7 @@ class _ChartState extends State<ChartView> {
               onHorizontalDragUpdate: (d) => move(d.localPosition),
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 550),
+                duration: Duration(milliseconds:MediaQuery.disableAnimationsOf(context)?0:650),
                 curve: Curves.easeOutCubic,
                 builder: (context, t, child) => CustomPaint(
                   size: Size(size.maxWidth, size.maxWidth > 520 ? 298 : 228),

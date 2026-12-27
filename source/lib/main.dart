@@ -101,7 +101,11 @@ Widget box(Widget child, {double p = 20, Color color = panel}) => Container(
   width: double.infinity,
   padding: EdgeInsets.all(p),
   decoration: BoxDecoration(
-    color: color,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color.lerp(color, const Color(0xff254264), .19)!, color],
+    ),
     border: Border.all(color: line),
     borderRadius: BorderRadius.circular(17),
   ),
@@ -455,7 +459,9 @@ class _Desk extends State<Desk> {
       action(names[i], () => go(i), ic: symbols[i], on: view == i);
   Widget banner(bool compact) => Container(
     decoration: const BoxDecoration(
-      color: Color(0xff0d1421),
+      gradient: LinearGradient(
+        colors: [Color(0xff102339), Color(0xff0b1427), Color(0xff102b33)],
+      ),
       border: Border(bottom: BorderSide(color: line)),
     ),
     padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 30, vertical: 15),
@@ -541,7 +547,13 @@ class _Desk extends State<Desk> {
           duration: const Duration(milliseconds: 240),
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: id(a) == id(active) ? const Color(0xff11282e) : panel,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: id(a) == id(active)
+                  ? const [Color(0xff144745), Color(0xff102632)]
+                  : const [Color(0xff182940), Color(0xff0d1729)],
+            ),
             border: Border.all(
               color: id(a) == id(active) ? mint.withValues(alpha: .55) : line,
             ),
@@ -1266,6 +1278,46 @@ class _Desk extends State<Desk> {
                     ),
                     constraints: const BoxConstraints(maxWidth: 1520),
                     child: stack([
+                      SizedBox(
+                        height: 24,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.waves_rounded,
+                              color: mint,
+                              size: 18,
+                            ),
+                            gap(8),
+                            tx(
+                              priv
+                                  ? 'PRIVATE REPORT'
+                                  : 'MARKET TIDE   /   RESEARCH',
+                              11,
+                              mint,
+                              FontWeight.w700,
+                            ),
+                            gap(14),
+                            Expanded(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                key: ValueKey(view),
+                                duration: Duration(
+                                  milliseconds:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? 0
+                                      : 900,
+                                ),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, t, child) => CustomPaint(
+                                  size: const Size(double.infinity, 24),
+                                  painter: TideLines(t),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      gap(10),
                       spread(
                         head(
                           [
@@ -1275,7 +1327,7 @@ class _Desk extends State<Desk> {
                             'Historical tests',
                             'News & events',
                           ][view],
-                          small ? 23 : 30,
+                          small ? 24 : 34,
                         ),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1302,7 +1354,22 @@ class _Desk extends State<Desk> {
                       if (pending.isNotEmpty) hint('Loading $pending…'),
                       gap(18),
                       AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 230),
+                        duration: Duration(
+                          milliseconds: MediaQuery.disableAnimationsOf(context)
+                              ? 0
+                              : 360,
+                        ),
+                        switchInCurve: Curves.easeOutCubic,
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(
+                              begin: const Offset(0, .018),
+                              end: Offset.zero,
+                            ).animate(a),
+                            child: child,
+                          ),
+                        ),
                         child: KeyedSubtree(
                           key: ValueKey(view),
                           child: !usable && [2, 3].contains(view)
@@ -1578,4 +1645,36 @@ class _RiskState extends State<Risk> {
       ),
     ]);
   }
+}
+
+class TideLines extends CustomPainter {
+  final double t;
+  TideLines(this.t);
+  @override
+  void paint(Canvas c, Size s) {
+    c.clipRect(Offset.zero & s);
+    for (int n = 0; n < 6; n++) {
+      final path = Path()..moveTo(0, 12);
+      for (double x = 0; x <= s.width * t; x += 2) {
+        final a = x / s.width;
+        path.lineTo(x, 12 + sin(a * 14 + n * .42 + 3 * t) * sin(pi * a) * 9);
+      }
+      c.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..shader = LinearGradient(
+            colors: [
+              mint.withValues(alpha: .12),
+              mint.withValues(alpha: .55),
+              blue.withValues(alpha: .28),
+            ],
+          ).createShader(Offset.zero & s),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(TideLines old) => old.t != t;
 }
